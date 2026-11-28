@@ -1,6 +1,8 @@
 const express = require('express');
 const { Pool } = require('pg');
 const path = require('path');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const { criarRotasRepasses } = require('./routes-repasses');
 
 const app = express();
@@ -8,11 +10,35 @@ const app = express();
 // docker-compose.yml, o healthcheck e o proxy do Vite (frontend/vite.config.js).
 const port = 8080;
 
+// Cabeçalhos de segurança (CSP, anti-clickjacking, nosniff) e remoção do X-Powered-By.
+// O CSP libera apenas as fontes do Google usadas no index.html. Sem forçar HTTPS,
+// pois o site também é acessado via http://localhost:8080 no Docker.
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+            upgradeInsecureRequests: null,
+        },
+    },
+    strictTransportSecurity: { maxAge: 31536000, includeSubDomains: false },
+}));
+
 // Conexão com o PostgreSQL via variável de ambiente.
 // Um único pool é compartilhado por todas as rotas (repassado a criarRotasRepasses).
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL
 });
+
+// Limita requisições por IP na API para proteger o banco contra abuso.
+// O valor é folgado: a navegação normal faz poucas chamadas por página.
+app.use('/api', rateLimit({
+    windowMs: 60 * 1000,
+    limit: 300,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { erro: 'Muitas requisições em pouco tempo. Aguarde um minuto e tente novamente.' },
+}));
 
 // Rota de teste da API consultando o banco
 app.get('/api/status', async (req, res) => {
