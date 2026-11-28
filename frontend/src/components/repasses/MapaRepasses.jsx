@@ -108,6 +108,8 @@ export default function MapaRepasses({ ano }) {
   );
 }
 
+// Cruza a malha do IBGE com os dados da Receita pelo nome normalizado (chaveMunicipio),
+// já que o banco não guarda o código IBGE. Devolve o que o mapa, a legenda e o ranking precisam.
 function montarVisao(malha, itens, metrica) {
   const { valor: valorDe, cor, formatarCurto } = METRICAS[metrica];
   const porChave = new Map(itens.map((item) => [chaveMunicipio(item.municipio), item]));
@@ -169,6 +171,8 @@ function SeletorMetrica({ valor, onChange }) {
 function BuscaNoMapa({ municipios, onEscolher }) {
   const [texto, setTexto] = useState("");
 
+  // Só seleciona quando o texto corresponde a um nome completo (ex.: ao escolher
+  // uma opção do <datalist>); digitação parcial não muda a seleção.
   function aoDigitar(valor) {
     setTexto(valor);
     const chave = chaveMunicipio(valor);

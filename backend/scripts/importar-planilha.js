@@ -142,6 +142,9 @@ async function importar(caminhoArquivo) {
         try {
             await client.query('BEGIN');
 
+            // Um único INSERT com todas as linhas. O PostgreSQL aceita até 65.535
+            // parâmetros por comando: com 15 colunas, isso comporta ~4.300 linhas
+            // (cerca de 10 anos dos 399 municípios + ESTADUAL). Acima disso, dividir em lotes.
             const valores = [];
             const grupos = linhas.map((l, i) => {
                 const base = i * COLUNAS_STG.length;

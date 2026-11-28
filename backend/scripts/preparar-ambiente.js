@@ -31,6 +31,7 @@ async function aplicarMigracoes(client, pasta = PASTA_MIGRACOES) {
         const hash = crypto.createHash('sha256').update(sql).digest('hex');
         const registro = await client.query('SELECT hash_sha256 FROM schema_migrations WHERE nome = $1', [nome]);
         if (registro.rowCount) {
+            // trim(): colunas char(n) podem voltar com espaços de preenchimento.
             if (registro.rows[0].hash_sha256.trim() !== hash) {
                 throw new Error(`Migracao ${nome} foi alterada apos aplicada. Crie nova migracao em vez de editar a antiga.`);
             }

@@ -6,6 +6,8 @@ const { rateLimit } = require('express-rate-limit');
 const { criarRotasRepasses } = require('./routes-repasses');
 
 const app = express();
+// Porta fixa: precisa coincidir com o EXPOSE do Dockerfile, o mapeamento do
+// docker-compose.yml, o healthcheck e o proxy do Vite (frontend/vite.config.js).
 const port = 8080;
 
 // Cabeçalhos de segurança (CSP, anti-clickjacking, nosniff) e remoção do X-Powered-By.
@@ -22,7 +24,8 @@ app.use(helmet({
     strictTransportSecurity: { maxAge: 31536000, includeSubDomains: false },
 }));
 
-// Conexão com o PostgreSQL via variável de ambiente
+// Conexão com o PostgreSQL via variável de ambiente.
+// Um único pool é compartilhado por todas as rotas (repassado a criarRotasRepasses).
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL
 });

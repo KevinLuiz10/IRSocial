@@ -17,6 +17,9 @@ CREATE TABLE municipio (
     uf            char(2) NOT NULL DEFAULT 'PR' CHECK (uf = 'PR'),
     eh_estadual   boolean NOT NULL DEFAULT false  -- true somente para ESTADUAL (não é município)
 );
+-- Observação: a busca atual da API (routes-repasses.js) filtra por
+-- translate(upper(nome), ...) LIKE, expressão que não usa este índice.
+-- Com ~400 municípios a varredura sequencial é imediata, então não há impacto prático.
 CREATE INDEX idx_municipio_nome_trgm ON municipio USING gin (nome gin_trgm_ops);
 
 -- Trilha de auditoria de cada upload da planilha; origem da "última atualização" (RF08)
