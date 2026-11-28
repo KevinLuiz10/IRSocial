@@ -1,11 +1,26 @@
 const express = require('express');
 const { Pool } = require('pg');
 const path = require('path');
+const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { criarRotasRepasses } = require('./routes-repasses');
 
 const app = express();
 const port = 8080;
+
+// Cabeçalhos de segurança (CSP, anti-clickjacking, nosniff) e remoção do X-Powered-By.
+// O CSP libera apenas as fontes do Google usadas no index.html. Sem forçar HTTPS,
+// pois o site também é acessado via http://localhost:8080 no Docker.
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+            upgradeInsecureRequests: null,
+        },
+    },
+    strictTransportSecurity: { maxAge: 31536000, includeSubDomains: false },
+}));
 
 // Conexão com o PostgreSQL via variável de ambiente
 const pool = new Pool({

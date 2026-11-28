@@ -8,6 +8,7 @@ const Module = require('node:module');
 const rotas = { get: new Map(), use: [] };
 const banco = { query: async () => ({ rows: [{ time: '2026-01-01T00:00:00Z' }] }) };
 const limitador = { opcoes: null };
+const cabecalhos = { opcoes: null };
 const carregarOriginal = Module._load;
 Module._load = function (request, parent, isMain) {
     if (request === 'express') {
@@ -22,6 +23,9 @@ Module._load = function (request, parent, isMain) {
         return express;
     }
     if (request === 'pg') return { Pool: function Pool() { return { query: (...a) => banco.query(...a) }; } };
+    if (request === 'helmet') {
+        return (opcoes) => { cabecalhos.opcoes = opcoes; return function cabecalhosSeguranca(req, res, next) {}; };
+    }
     if (request === 'express-rate-limit') {
         return { rateLimit: (opcoes) => { limitador.opcoes = opcoes; return function limitarRequisicoes(req, res, next) {}; } };
     }
@@ -104,4 +108,14 @@ test('limite de requisicoes e aplicado em /api antes de qualquer rota e responde
     assert.equal(limitador.opcoes.windowMs, 60 * 1000);
     assert.ok(limitador.opcoes.limit >= 100, 'limite muito baixo prejudicaria a navegacao normal');
     assert.equal(typeof limitador.opcoes.message.erro, 'string');
+});
+
+test('cabecalhos de seguranca sao o primeiro middleware e liberam apenas as fontes do Google', () => {
+    const [primeiro] = rotas.use[0];
+    assert.equal(primeiro.name, 'cabecalhosSeguranca');
+    const { directives } = cabecalhos.opcoes.contentSecurityPolicy;
+    assert.deepEqual(directives.styleSrc, ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']);
+    assert.deepEqual(directives.fontSrc, ["'self'", 'https://fonts.gstatic.com', 'data:']);
+    assert.equal(directives.upgradeInsecureRequests, null);
+    assert.equal(directives.scriptSrc, undefined, 'scripts devem seguir o padrao restritivo do helmet');
 });
