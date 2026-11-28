@@ -1,5 +1,6 @@
 'use strict';
 
+// Diferença máxima aceita (R$ 1,00) entre a soma das linhas e a linha TOTAL publicada.
 const TOLERANCIA_TOTAL_CENTAVOS = 100;
 
 // Le a tabela HTML publica da Receita Federal, sem dependencias adicionais.
@@ -26,6 +27,8 @@ function textoCelula(html) {
     return decodificarEntidades(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
+// Aceita apenas o formato brasileiro ("1.234.567,89", "R$ 10,00", "73,7%").
+// Qualquer outra forma lança erro: é preferível cancelar a importação a gravar um número errado.
 function numeroBR(valor, { inteiro = false, percentual = false } = {}) {
     const texto = String(valor).trim().replace(/\u00a0/g, ' ')
         .replace(/^R\$\s*/, '').replace(/\s/g, '').replace(/%$/, '');
@@ -41,6 +44,9 @@ function numeroBR(valor, { inteiro = false, percentual = false } = {}) {
     return valorNumerico;
 }
 
+// Ordem das 11 colunas da tabela oficial: Município, Potencial, Contribuintes,
+// Destinação PF, Qtde PF, Valor total, Doações, % FDCA, % FDI, Valor DARF, Qtde DARF.
+// Se a Receita mudar o layout, esta função (e CAMPOS em importar-receita-html.js) precisam acompanhar.
 function linhaDados(celulas) {
     if (celulas.length !== 11) return null;
     const nome = nomeNormalizado(celulas[0]);
@@ -60,6 +66,8 @@ function linhaDados(celulas) {
         valor_darf: numeroBR(celulas[9]),
         qtde_darf: numeroBR(celulas[10], { inteiro: true }),
     };
+    // Os percentuais vêm com 1 casa decimal; a margem de 0,11 absorve o arredondamento
+    // de cada um e o erro de ponto flutuante da soma.
     const percentualSomado = r.percentual_fdca + r.percentual_fdi;
     if ((r.valor_total > 0 && Math.abs(percentualSomado - 100) > 0.11) ||
         (r.valor_total === 0 && percentualSomado !== 0)) {

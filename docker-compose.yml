@@ -7,6 +7,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
+      # Os scripts de db/init só rodam quando o volume db_data está vazio (primeiro start).
+      # Alterações de esquema em bancos existentes vão em db/migrations (preparar-ambiente.js).
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - db_data:/var/lib/postgresql/data
     ports:
@@ -42,6 +44,7 @@ services:
 
   # Importa historico e identifica novas publicacoes sem reiniciar o site.
   receita-sync:
+    # Reaproveita a imagem construída pelo serviço app; só o comando muda.
     image: irsocial-app:local
     restart: unless-stopped
     depends_on:

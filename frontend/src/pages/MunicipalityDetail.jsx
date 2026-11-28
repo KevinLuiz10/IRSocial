@@ -29,11 +29,14 @@ export default function MunicipalityDetail() {
     `municipio-${municipioId}`
   );
 
+  // `state.voltar` traz os filtros da listagem (?ano=&busca=&pagina=) para o
+  // link de volta restaurar a mesma visão de onde o usuário veio.
   const linkVoltar = `/transparencia${state?.voltar ?? ""}`;
   const nome = data ? formatarNomeMunicipio(data.municipio.nome) : "";
 
   return (
     <>
+      {/* React 19 move <title> para o <head> automaticamente */}
       <title>{nome ? `${nome} | Repasses | IR Social` : "Repasses | IR Social"}</title>
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -64,6 +67,8 @@ export default function MunicipalityDetail() {
 
 function Conteudo({ nome, historico, ultimaAtualizacao }) {
   const soma = (campo) => historico.reduce((t, h) => t + h[campo], 0);
+  // Dados oficiais da Receita trazem só percentuais por fundo; nesse caso os
+  // totais por fundo em reais não são calculados (ficam null).
   const oficiais = historico.some((h) => h.percentualFdca != null);
   const totalFdca = oficiais ? null : soma("valorFdca");
   const totalFdi = oficiais ? null : soma("valorFdi");

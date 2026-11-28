@@ -34,6 +34,8 @@ async function lerAnosImportados(criarCliente = () => new (require('pg').Client)
     const client = criarCliente();
     await client.connect();
     try {
+        // 399 = número de municípios do Paraná. Um ano com menos linhas é tratado
+        // como importação incompleta e volta a ser verificado no próximo ciclo.
         const resultado = await client.query(`SELECT e.ano FROM estatistica_receita_estado_ano e
             JOIN importacao i ON i.id = e.importacao_id
             WHERE i.status = 'concluida'
@@ -58,6 +60,7 @@ function importarAnoPeloScript(ano, { signal } = {}) {
         });
         filho.once('exit', (codigo, sinal) => {
             signal?.removeEventListener('abort', cancelar);
+            // Contrato com importar-receita-html.js: código 3 = relatório ainda não publicado (HTTP 404/410).
             if (codigo === 0) resolve('verificado');
             else if (codigo === 3) resolve('nao-publicado');
             else reject(new Error(`Importacao de ${ano} terminou com ${sinal || `codigo ${codigo}`}`));

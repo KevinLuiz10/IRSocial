@@ -35,6 +35,7 @@ export const UFS = [
 
 // A declaração entregue em um ano se refere ao ano anterior (ano-calendário).
 // A partir de junho, o próximo ciclo de declaração passa a ser o do ano seguinte.
+// Obs.: getMonth() começa em 0, então ">= 5" significa "a partir de junho".
 export function anosDaDeclaracao(hoje = new Date()) {
   const anoDeclaracao = hoje.getMonth() >= 5 ? hoje.getFullYear() + 1 : hoje.getFullYear();
   return { anoDeclaracao, anoCalendario: anoDeclaracao - 1 };
@@ -57,6 +58,7 @@ export const DADOS_INICIAIS = {
 export function limitePorFundo(dados) {
   const imposto = lerValorMonetario(dados.impostoDevido);
   if (!(imposto > 0)) return 0;
+  // Arredonda para baixo no centavo: o limite sugerido nunca ultrapassa os 3% legais.
   return Math.floor(imposto * PERCENTUAL_POR_FUNDO * 100) / 100;
 }
 

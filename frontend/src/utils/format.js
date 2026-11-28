@@ -54,6 +54,8 @@ export function formatarNomeMunicipio(nome) {
 }
 
 // Converte "1.234,56", "1234.56" ou "1234" em número. Retorna NaN se inválido.
+// Sem vírgula, o ponto é lido como separador decimal; por isso "1.234" (ambíguo)
+// é rejeitado em vez de virar 1,234 ou 1234 silenciosamente.
 export function lerValorMonetario(texto) {
   if (typeof texto !== "string") return NaN;
   const limpo = texto.replace(/[R$\s]/g, "");

@@ -80,6 +80,8 @@ async function importar() {
             return;
         }
         // Usa a trilha de auditoria existente sem modificar as tabelas antigas.
+        // O registro é criado FORA da transação (BEGIN abaixo) para que, em caso de
+        // ROLLBACK, ainda exista uma linha para ser marcada como "falhou".
         const criada = await client.query(
             'INSERT INTO importacao (arquivo_nome, arquivo_hash) VALUES ($1, $2) RETURNING id',
             [`Receita Federal - PR ${ano} - ${arquivo || fonteUrl}`, hash]);
@@ -110,6 +112,10 @@ async function importar() {
             const modificacoes = CAMPOS.map((c) => `${c} = EXCLUDED.${c}`).join(', ');
             const atuais = CAMPOS.map((c) => `alvo.${c}`).join(', ');
             const novos = CAMPOS.map((c) => `EXCLUDED.${c}`).join(', ');
+            // Upsert com três desfechos:
+            //  - linha nova: INSERT, e "xmax = 0" (coluna de sistema do PostgreSQL) indica inserção;
+            //  - linha existente com valores diferentes: UPDATE (xmax <> 0);
+            //  - linha idêntica: o WHERE ... IS DISTINCT FROM impede o UPDATE e nada é retornado.
             const resposta = await client.query(`
                 INSERT INTO estatistica_receita_municipio_ano AS alvo
                     (municipio_id, ano, ${CAMPOS.join(', ')}, fonte_url, importacao_id)

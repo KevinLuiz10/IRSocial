@@ -7,12 +7,15 @@ const { nomeNormalizado } = require('./scripts/receitaParser');
 
 function criarRotasRepasses(pool) {
     const router = express.Router();
+    // Encaminha rejeições das rotas async para next(), que cai no tratador de
+    // erros JSON de /api em server.js (em vez de uma rejeição não tratada).
     const tratar = (funcao) => (req, res, next) => Promise.resolve(funcao(req, res)).catch(next);
 
     function anoValido(valor) {
         const ano = Number(valor);
         return /^\d{4}$/.test(String(valor ?? '')) && ano >= 2000 && ano <= 2100 ? ano : null;
     }
+    // Trecho reutilizado nos SELECTs: exige que a tabela importacao use o alias "i".
     const atualizado = `i.importado_em AS ultima_atualizacao`;
 
     router.get('/repasses/anos', tratar(async (req, res) => {
@@ -45,7 +48,11 @@ function criarRotasRepasses(pool) {
         const pagina = inteiro(req.query.pagina, 1, 100000);
         const limite = inteiro(req.query.limite, 20, 100);
         if (!pagina || !limite) return res.status(400).json({ erro: 'Paginacao invalida.' });
+        // nomeNormalizado remove tudo que não for A-Z, 0-9 ou espaço, então "%" e "_"
+        // digitados pelo usuário não viram curingas no LIKE abaixo.
         const busca = nomeNormalizado(req.query.busca || '').slice(0, 100);
+        // ORDER BY não aceita parâmetro ($n): por isso a ordem vem de uma lista fixa,
+        // nunca do texto recebido na query string.
         const ordem = req.query.ordem === 'municipio' ? 'm.nome ASC' : 'e.valor_total DESC, m.nome ASC';
         // Evita divergencias por acentos na busca: nomes publicados vem sem acentos.
         const consulta = `FROM estatistica_receita_municipio_ano e
@@ -56,6 +63,8 @@ function criarRotasRepasses(pool) {
         const parametros = [ano, busca];
         const contagem = await pool.query(`SELECT count(*)::int AS total ${consulta}`, parametros);
         const total = contagem.rows[0].total;
+        // Página acima da última (ex.: após uma busca que reduziu o total) é ajustada
+        // para a última existente, em vez de devolver uma lista vazia.
         const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(total / limite)));
         const [dados, ultima] = await Promise.all([
             pool.query(`SELECT e.*, m.nome AS municipio, ${atualizado}

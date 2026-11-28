@@ -27,4 +27,5 @@ jobs:
         with:
           context: .
           push: true
+          # Publica apenas a tag "latest": cada push na main substitui a imagem anterior.
           tags: ghcr.io/kevinluiz10/irsocial:latest

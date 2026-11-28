@@ -41,6 +41,8 @@ export default function ParanaMap({
     [municipios, cores]
   );
 
+  // Delegação de eventos: um único listener no <svg> identifica o município pelo
+  // data-codigo do <path>, em vez de registrar handlers em cada um dos 399 contornos.
   function codigoDoEvento(evento) {
     return evento.target?.dataset?.codigo ?? null;
   }

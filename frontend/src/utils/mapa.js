@@ -38,6 +38,8 @@ export const METRICAS = {
 // Escala sequencial: um único tom, do claro (pouco) ao escuro (muito)
 const INTENSIDADES = [14, 32, 52, 74, 100];
 
+// Distribui as faixas existentes pelas 5 intensidades (menos faixas = tons mais espaçados).
+// color-mix() aceita a cor base como variável CSS (ex.: var(--color-brand)).
 export function corDaFaixa(indice, totalFaixas, corBase) {
   const passo = totalFaixas <= 1 ? INTENSIDADES.length - 1 : (indice * (INTENSIDADES.length - 1)) / (totalFaixas - 1);
   const pct = INTENSIDADES[Math.round(passo)];
