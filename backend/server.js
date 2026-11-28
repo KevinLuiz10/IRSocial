@@ -1,6 +1,7 @@
 const express = require('express');
 const { Pool } = require('pg');
 const path = require('path');
+const { rateLimit } = require('express-rate-limit');
 const { criarRotasRepasses } = require('./routes-repasses');
 
 const app = express();
@@ -10,6 +11,16 @@ const port = 8080;
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL
 });
+
+// Limita requisições por IP na API para proteger o banco contra abuso.
+// O valor é folgado: a navegação normal faz poucas chamadas por página.
+app.use('/api', rateLimit({
+    windowMs: 60 * 1000,
+    limit: 300,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { erro: 'Muitas requisições em pouco tempo. Aguarde um minuto e tente novamente.' },
+}));
 
 // Rota de teste da API consultando o banco
 app.get('/api/status', async (req, res) => {

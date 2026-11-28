@@ -7,6 +7,7 @@ const Module = require('node:module');
 // pool nunca conecta ao PostgreSQL.
 const rotas = { get: new Map(), use: [] };
 const banco = { query: async () => ({ rows: [{ time: '2026-01-01T00:00:00Z' }] }) };
+const limitador = { opcoes: null };
 const carregarOriginal = Module._load;
 Module._load = function (request, parent, isMain) {
     if (request === 'express') {
@@ -21,6 +22,9 @@ Module._load = function (request, parent, isMain) {
         return express;
     }
     if (request === 'pg') return { Pool: function Pool() { return { query: (...a) => banco.query(...a) }; } };
+    if (request === 'express-rate-limit') {
+        return { rateLimit: (opcoes) => { limitador.opcoes = opcoes; return function limitarRequisicoes(req, res, next) {}; } };
+    }
     return carregarOriginal.call(this, request, parent, isMain);
 };
 const erroConsole = console.error;
@@ -90,4 +94,14 @@ test('fallback do React serve sempre o mesmo index.html, independente do caminho
     const resposta = respostaFake();
     fallback({ path: '/../../.env' }, resposta);
     assert.ok(resposta.arquivo.endsWith(require('node:path').join('public', 'index.html')));
+});
+
+test('limite de requisicoes e aplicado em /api antes de qualquer rota e responde em JSON', () => {
+    const indiceLimite = rotas.use.findIndex(([prefixo, fn]) => prefixo === '/api' && fn?.name === 'limitarRequisicoes');
+    const indiceRotas = rotas.use.findIndex(([prefixo, fn]) => prefixo === '/api' && fn?.name !== 'limitarRequisicoes');
+    assert.ok(indiceLimite >= 0, 'limitador deveria estar registrado em /api');
+    assert.ok(indiceLimite < indiceRotas);
+    assert.equal(limitador.opcoes.windowMs, 60 * 1000);
+    assert.ok(limitador.opcoes.limit >= 100, 'limite muito baixo prejudicaria a navegacao normal');
+    assert.equal(typeof limitador.opcoes.message.erro, 'string');
 });
