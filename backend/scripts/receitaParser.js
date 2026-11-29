@@ -76,7 +76,9 @@ function linhaDados(celulas) {
     return r;
 }
 
-function extrairReceitaHTML(html, { minimoMunicipios = 399 } = {}) {
+function extrairReceitaHTML(html, {
+    minimoMunicipios = 399, quantidadeExata = null, permitirDivergencia = false,
+} = {}) {
     const linhas = [];
     const vistos = new Set();
     let total = null;
@@ -102,21 +104,35 @@ function extrairReceitaHTML(html, { minimoMunicipios = 399 } = {}) {
         vistos.add(linha.nome);
         linhas.push(linha);
     }
-    if (!total || linhas.length < minimoMunicipios) {
+    if (!total || linhas.length < minimoMunicipios || (quantidadeExata !== null && linhas.length !== quantidadeExata)) {
         throw new Error(`Tabela HTML incompleta: ${linhas.length} municipios, total ${total ? 'presente' : 'ausente'}`);
     }
-    // A soma publicada pode divergir em ate R$ 1,00 do agregado oficial.
-    const centavos = linhas.reduce((soma, r) => soma + Math.round(r.valor_total * 100),
+    // Valores em centavos para evitar erros binarios de ponto flutuante.
+    // A linha TOTAL publicada e armazenada como esta na fonte; nunca e
+    // recalculada nem substituida pela soma dos municipios.
+    const somaValorCentavos = linhas.reduce((soma, r) => soma + Math.round(r.valor_total * 100),
         estadual ? Math.round(estadual.valor_total * 100) : 0);
-    if (Math.abs(centavos - Math.round(total.valor_total * 100)) > TOLERANCIA_TOTAL_CENTAVOS) {
-        throw new Error('Soma dos valores municipais difere do TOTAL da Receita; importacao cancelada');
-    }
-    const doacoes = linhas.reduce((soma, r) => soma + r.doacoes_total,
+    const totalValorCentavos = Math.round(total.valor_total * 100);
+    const somaDoacoes = linhas.reduce((soma, r) => soma + r.doacoes_total,
         estadual ? estadual.doacoes_total : 0);
-    if (doacoes !== total.doacoes_total) {
-        throw new Error('Soma das doacoes municipais difere do TOTAL da Receita; importacao cancelada');
+    const diferencaValorCentavos = somaValorCentavos - totalValorCentavos;
+    const diferencaDoacoes = somaDoacoes - total.doacoes_total;
+    const divergente = Math.abs(diferencaValorCentavos) > TOLERANCIA_TOTAL_CENTAVOS || diferencaDoacoes !== 0;
+    const conciliacao = {
+        municipios: linhas.length,
+        somaValorMunicipiosEEstadualCentavos: somaValorCentavos,
+        totalOficialCentavos: totalValorCentavos,
+        diferencaValorCentavos,
+        somaDoacoesMunicipiosEEstadual: somaDoacoes,
+        totalOficialDoacoes: total.doacoes_total,
+        diferencaDoacoes,
+        divergente,
+    };
+    if (divergente && !permitirDivergencia) {
+        throw new Error(`Soma dos municipios difere do TOTAL da Receita: ` +
+            `valor ${diferencaValorCentavos} centavos; doacoes ${diferencaDoacoes}. Importacao cancelada.`);
     }
-    return { municipios: linhas, total, estadual };
+    return { municipios: linhas, total, estadual, conciliacao };
 }
 
 
@@ -130,6 +146,41 @@ function validarAnoPublicado(html, anoEsperado) {
     }
 }
 
+// A Receita tambem publica um relatorio independente por UF. Este leitor
+// captura a linha da UF nesse consolidado, para conferir o TOTAL municipal
+// quando a soma das localidades diverge do valor publicado.
+function extrairLinhaConsolidadaUF(html, uf, ano) {
+    validarAnoPublicado(html, ano);
+    let encontrada = null;
+    for (const item of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const celulas = [...item[1].matchAll(/<(?:td|th)\b[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)]
+            .map((c) => textoCelula(c[1]));
+        if (celulas.length !== 11 || nomeNormalizado(celulas[0]) !== uf) continue;
+        const linha = linhaDados(celulas);
+        if (!linha) throw new Error(`Linha ${uf} incompleta no consolidado oficial de ${ano}.`);
+        if (encontrada) throw new Error(`UF ${uf} duplicada no consolidado oficial de ${ano}.`);
+        encontrada = linha;
+    }
+    if (!encontrada) throw new Error(`UF ${uf} ausente no consolidado oficial de ${ano}.`);
+    return encontrada;
+}
+
+function validarTotalContraConsolidado(totalMunicipal, totalUF) {
+    // Todas as colunas monetarias, de contagem e percentuais publicados precisam
+    // bater. Nenhuma divergencia no TOTAL pode ser ignorada sem esta verificacao.
+    const campos = ['potencial', 'contribuintes', 'destinacao_pf', 'qtde_pf',
+        'valor_total', 'doacoes_total', 'percentual_fdca', 'percentual_fdi',
+        'valor_darf', 'qtde_darf'];
+    for (const campo of campos) {
+        const a = totalMunicipal[campo];
+        const b = totalUF[campo];
+        if (Number.isInteger(a) && Number.isInteger(b) ? a !== b : Math.abs(a - b) > 0.001) {
+            throw new Error(`TOTAL municipal difere do consolidado por UF na coluna ${campo}: ${a} vs ${b}.`);
+        }
+    }
+    return true;
+}
+
 function htmlDeBuffer(buffer) {
     // As paginas historicas da Receita podem ser ISO-8859-1/Windows-1252.
     const inicio = buffer.subarray(0, 4096).toString('latin1');
@@ -138,4 +189,13 @@ function htmlDeBuffer(buffer) {
         .decode(buffer);
 }
 
-module.exports = { extrairReceitaHTML, htmlDeBuffer, nomeNormalizado, numeroBR, validarAnoPublicado };
+// Verifica a UF no título, não apenas no endereço da requisição.
+function validarRelatorioPublicado(html, uf, ano) {
+    validarAnoPublicado(html, ano);
+    const cabecalho = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 20000);
+    const encontrada = /\bUF\s*:\s*(PR|SC|RS)\b/i.exec(cabecalho)?.[1]?.toUpperCase();
+    if (encontrada !== uf) throw new Error(`Titulo do relatorio nao confirma a UF ${uf}.`);
+}
+
+module.exports = { extrairReceitaHTML, htmlDeBuffer, nomeNormalizado, numeroBR,
+    validarAnoPublicado, validarRelatorioPublicado, extrairLinhaConsolidadaUF, validarTotalContraConsolidado };

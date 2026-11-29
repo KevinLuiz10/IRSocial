@@ -69,8 +69,8 @@ test('inicializa banco e tenta importar dados automaticamente', async (t) => {
     const banco = bancoSimulado();
     const anos = [];
     await prepararAmbiente({ criarCliente: () => banco.client, pastaMigracoes: dir,
-        ano: '2025', importar: async (ano) => anos.push(ano) });
-    assert.deepEqual(anos, [2025]);
+        ano: '2025', importarAutomaticamente: true, importar: async (uf, ano) => anos.push(`${uf}:${ano}`) });
+    assert.deepEqual(anos, ["PR:2025", "SC:2025", "RS:2025"]);
     assert.equal(banco.encerrado, true);
 });
 
@@ -78,16 +78,15 @@ test('quando a Receita cai, preserva os dados anteriores e segue', async (t) => 
     const dir = pastaTemporaria(t);
     const banco = bancoSimulado({ anosDisponiveis: [2025] });
     await assert.doesNotReject(prepararAmbiente({ criarCliente: () => banco.client,
-        pastaMigracoes: dir, ano: '2025', importar: async () => { throw new Error('offline'); } }));
+        pastaMigracoes: dir, ano: '2025', importarAutomaticamente: true, importar: async () => { throw new Error('offline'); } }));
     assert.equal(banco.encerrado, true);
 });
 
-test('falha no primeiro carregamento quando a Receita esta indisponivel', async (t) => {
+test('site inicia com banco vazio mesmo quando toda a Receita esta indisponivel', async (t) => {
     const dir = pastaTemporaria(t);
     const banco = bancoSimulado();
-    await assert.rejects(prepararAmbiente({ criarCliente: () => banco.client,
-        pastaMigracoes: dir, ano: '2025', importar: async () => { throw new Error('offline'); } }),
-    /Falha na primeira importacao/);
+    await assert.doesNotReject(prepararAmbiente({ criarCliente: () => banco.client,
+        pastaMigracoes: dir, ano: '2025', importarAutomaticamente: true, importar: async () => { throw new Error('offline'); } }));
     assert.equal(banco.encerrado, true);
 });
 
@@ -100,4 +99,15 @@ test('permite desativar a importacao automatica explicitamente', async (t) => {
         importar: async () => { chamadas++; } });
     assert.equal(chamadas, 0);
     assert.equal(banco.registradas.size, 1);
+});
+
+test('por padrao inicializa somente banco sem aguardar rede da Receita', async (t) => {
+    const dir = pastaTemporaria(t);
+    const banco = bancoSimulado();
+    let chamadas = 0;
+    await prepararAmbiente({ criarCliente: () => banco.client, pastaMigracoes: dir,
+        ano: '2026', importar: async () => { chamadas++; } });
+    assert.equal(chamadas, 0);
+    assert.equal(banco.registradas.size, 1);
+    assert.equal(banco.encerrado, true);
 });

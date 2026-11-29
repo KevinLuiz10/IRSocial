@@ -21,14 +21,14 @@ test('GET /municipios/:id/repasses rejeita identificadores maliciosos sem consul
 
 test('GET /municipios/:id/repasses envia o id ao banco apenas como parametro numerico', async () => {
     const pool = poolSimulado(() => ({ rowCount: 1, rows: [
-        { municipio: 'CURITIBA', ano: 2025, ultima_atualizacao: '2026-04-01' },
+        { municipio: 'CURITIBA', uf: 'PR', ano: 2025, ultima_atualizacao: '2026-04-01' },
     ] }));
     criarRotasRepasses(pool);
     const { resposta } = await requisitar(handlers, ROTA, { params: { id: '42' } });
     assert.equal(resposta.statusCode, 200);
     assert.deepEqual(pool.chamadas[0].valores, [42]);
     assert.ok(pool.chamadas[0].sql.includes('e.municipio_id = $1'));
-    assert.deepEqual(resposta.dados.municipio, { id: 42, nome: 'CURITIBA' });
+    assert.deepEqual(resposta.dados.municipio, { id: 42, nome: 'CURITIBA', uf: 'PR' });
 });
 
 test('GET /municipios/:id/repasses nao reflete a entrada do usuario na mensagem de erro', async () => {

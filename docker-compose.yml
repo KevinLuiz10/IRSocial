@@ -3,18 +3,18 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Configure POSTGRES_USER no arquivo .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no arquivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Configure POSTGRES_DB no arquivo .env}
     volumes:
       # Os scripts de db/init só rodam quando o volume db_data está vazio (primeiro start).
       # Alterações de esquema em bancos existentes vão em db/migrations (preparar-ambiente.js).
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - db_data:/var/lib/postgresql/data
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB -Atc 'SELECT 1' | grep -qx 1"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -29,18 +29,21 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL no arquivo .env}
       # Ano da Receita verificado a cada inicio do container app.
-      RECEITA_ANO: ${RECEITA_ANO:-2025}
+      RECEITA_ANO: ${RECEITA_ANO:-2026}
+      RECEITA_UFS: ${RECEITA_UFS:-PR,SC,RS}
       RECEITA_AUTO_IMPORTAR: ${RECEITA_AUTO_IMPORTAR:-true}
+      # Nao bloqueie o Express enquanto a Receita estiver lenta ou fora do ar.
+      RECEITA_IMPORTAR_NO_START: "false"
     ports:
       - "${APP_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/api/repasses/anos', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/api/status', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 15
-      start_period: 60s
+      start_period: 30s
 
   # Importa historico e identifica novas publicacoes sem reiniciar o site.
   receita-sync:
@@ -51,9 +54,10 @@ services:
       app:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?Configure DATABASE_URL no arquivo .env}
       RECEITA_AUTO_IMPORTAR: ${RECEITA_AUTO_IMPORTAR:-true}
       RECEITA_ANO_INICIAL: ${RECEITA_ANO_INICIAL:-2021}
+      RECEITA_UFS: ${RECEITA_UFS:-PR,SC,RS}
       RECEITA_INTERVALO_HORAS: ${RECEITA_INTERVALO_HORAS:-24}
       RECEITA_REVISAR_ANOS: ${RECEITA_REVISAR_ANOS:-2}
     command: ["node", "scripts/sincronizar-receita.js"]

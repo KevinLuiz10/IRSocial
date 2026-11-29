@@ -41,7 +41,7 @@ export default function About() {
               </li>
               <li>
                 <Link to="/transparencia">Reunimos</Link> os dados da Receita
-                Federal sobre os repasses a cada município do Paraná.
+                Federal sobre os repasses aos estados e municípios da Região Sul.
               </li>
             </ul>
           </section>
@@ -63,7 +63,7 @@ export default function About() {
             <p>
               Os valores da página de transparência vêm das estatísticas que a
               Receita Federal publica todo ano sobre as destinações feitas na
-              declaração, por município do Paraná. O sistema confere a fonte
+              declaração, por município de PR, SC e RS. O sistema confere a fonte
               oficial diariamente e importa cada nova publicação para o nosso
               banco de dados.
             </p>

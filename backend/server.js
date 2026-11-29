@@ -4,6 +4,7 @@ const path = require('path');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { criarRotasRepasses } = require('./routes-repasses');
+const { criarRotasMapas } = require('./routes-mapas');
 
 const app = express();
 // Porta fixa: precisa coincidir com o EXPOSE do Dockerfile, o mapeamento do
@@ -52,6 +53,7 @@ app.get('/api/status', async (req, res) => {
 
 // Rotas oficiais de repasses (antes do fallback HTML do React).
 app.use('/api', criarRotasRepasses(pool));
+app.use('/api', criarRotasMapas());
 
 // Servir os arquivos estáticos do React (que serão copiados pelo Docker)
 app.use(express.static(path.join(__dirname, 'public')));

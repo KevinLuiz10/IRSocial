@@ -15,7 +15,7 @@ test('GET /repasses/anos ignora parametros enviados pelo cliente', async () => {
     assert.equal(resposta.statusCode, 200);
     assert.deepEqual(resposta.dados, { anos: [2025, 2024], ultima_atualizacao: '2026-04-01' });
     assert.equal(pool.chamadas.length, 1);
-    assert.equal(pool.chamadas[0].valores.length, 0);
+    assert.deepEqual(pool.chamadas[0].valores, ['PR']);
     assert.ok(!pool.chamadas[0].sql.includes('DROP'));
 });
 

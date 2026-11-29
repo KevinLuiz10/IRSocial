@@ -8,7 +8,7 @@ const { handlers, criarRotasRepasses } = carregarRotas();
 function poolListagem(total = 5) {
     return poolSimulado((sql) => {
         if (sql.includes('count(*)::int AS total')) return { rows: [{ total }] };
-        if (sql.includes('LIMIT $3 OFFSET $4')) return { rows: [] };
+        if (sql.includes('LIMIT $4 OFFSET $5')) return { rows: [] };
         return { rows: [{ ultima_atualizacao: '2026-04-01' }] };
     });
 }
@@ -62,7 +62,7 @@ test('GET /repasses aceita apenas as ordenacoes previstas', async () => {
         const pool = poolListagem();
         criarRotasRepasses(pool);
         await requisitar(handlers, '/repasses', { query: { ano: '2025', ordem } });
-        const sqlDados = pool.chamadas.find((c) => c.sql.includes('LIMIT $3')).sql;
+        const sqlDados = pool.chamadas.find((c) => c.sql.includes('LIMIT $4')).sql;
         const esperado = ordem === 'municipio' ? 'ORDER BY m.nome ASC' : 'ORDER BY e.valor_total DESC, m.nome ASC';
         assert.ok(sqlDados.includes(esperado), `ordem ${ordem}`);
         assert.ok(!sqlDados.includes('DROP'));
@@ -78,5 +78,5 @@ test('GET /repasses nao quebra com parametros repetidos na query string', async 
     assert.deepEqual(erros, []);
     assert.equal(resposta.statusCode, 200);
     assert.equal(resposta.dados.pagina, 1);
-    assert.deepEqual(pool.chamadas[1].valores.slice(2), [20, 0]);
+    assert.deepEqual(pool.chamadas[1].valores.slice(3), [20, 0]);
 });
