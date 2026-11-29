@@ -169,7 +169,7 @@ function ResumoTransparencia() {
     <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
       <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:items-center">
         <div>
-          <h2 className="text-3xl font-bold">Acompanhe as destinações no Paraná</h2>
+          <h2 className="text-3xl font-bold">Acompanhe as destinações na Região Sul</h2>
           <p className="mt-3 text-ink-soft">
             Reunimos os dados da Receita Federal sobre quanto os contribuintes
             de cada município destinaram aos fundos, ano a ano.
@@ -190,7 +190,7 @@ function ResumoTransparencia() {
           ) : (
             <>
               <p className="text-ink-soft">
-                Destinado aos fundos do Paraná na declaração de {data.ano}
+                Destinado aos fundos dos estados da Região Sul na declaração de {data.ano}
               </p>
               <p
                 className="mt-1 font-serif text-4xl font-bold tabular-nums sm:text-5xl"

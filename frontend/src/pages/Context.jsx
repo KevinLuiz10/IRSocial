@@ -127,8 +127,8 @@ export default function Context() {
             de entidades registradas que vão receber os recursos.
           </p>
           <p>
-            Você pode acompanhar quanto os contribuintes de cada município do
-            Paraná destinaram na{" "}
+            Você pode acompanhar quanto os contribuintes de cada município dos
+            estados da Região Sul destinaram na{" "}
             <Link to="/transparencia">página de transparência</Link>.
           </p>
 
