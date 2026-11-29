@@ -55,7 +55,7 @@ function Hero() {
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <Link to="/entenda" className="btn btn-secondary">
-              Entender como funciona
+              Entenda como funciona
             </Link>
           </div>
         </div>

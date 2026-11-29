@@ -59,11 +59,11 @@ export default function Context() {
           </p>
           <ul>
             <li>
-              se a sua declaração tem <strong>imposto a pagar</strong>, ele
+              Se a sua declaração tem <strong>imposto a pagar</strong>, ele
               diminui no mesmo valor da doação;
             </li>
             <li>
-              se a sua declaração tem <strong>restituição</strong>, ela
+              Se a sua declaração tem <strong>restituição</strong>, ela
               aumenta no mesmo valor da doação.
             </li>
           </ul>
@@ -85,14 +85,14 @@ export default function Context() {
           <p>Para destinar pela declaração, você precisa:</p>
           <ul>
             <li>
-              declarar pelo <strong>modelo completo</strong> (deduções
+              Declarar pelo <strong>modelo completo</strong> (deduções
               legais). Quem usa o desconto simplificado não tem a opção;
             </li>
             <li>
-              entregar a declaração <strong>dentro do prazo</strong>;
+              Entregar a declaração <strong>dentro do prazo</strong>;
             </li>
             <li>
-              ter <strong>imposto devido</strong> maior que zero.
+              Ter <strong>imposto devido</strong> maior que zero.
             </li>
           </ul>
           <p>
