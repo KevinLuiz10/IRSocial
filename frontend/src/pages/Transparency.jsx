@@ -5,6 +5,7 @@ import PageHeader from "../components/common/PageHeader";
 import Loading from "../components/common/Loading";
 import ErrorMessage from "../components/common/ErrorMessage";
 import MapaRepasses from "../components/repasses/MapaRepasses";
+import MapaEstadosSul from "../components/repasses/MapaEstadosSul";
 import FonteReceita from "../components/repasses/FonteReceita";
 import FundSplitBar, { FundLegend } from "../components/repasses/FundSplitBar";
 import { useRequest } from "../hooks/useRequest";
@@ -22,9 +23,11 @@ const POR_PAGINA = 20;
 
 export default function Transparency() {
   const [params, setParams] = useSearchParams();
-  const anos = useRequest(listarAnos, "anos");
-
-  const ano = params.get("ano") || anos.data?.anos[0] || "";
+  const uf = ["PR", "SC", "RS", "SUL"].includes(params.get("uf")) ? params.get("uf") : "SUL";
+  const anos = useRequest(() => listarAnos(uf), `anos-${uf}`);
+  const listaAnos = anos.loading ? [] : (anos.data?.anos ?? []);
+  const solicitado = Number(params.get("ano"));
+  const ano = listaAnos.includes(solicitado) ? String(solicitado) : String(listaAnos[0] ?? "");
   const busca = params.get("busca") ?? "";
   const ordem = params.get("ordem") === "municipio" ? "municipio" : "valor";
   const pagina = Math.max(1, Number(params.get("pagina")) || 1);
@@ -37,6 +40,7 @@ export default function Transparency() {
         if (valor) novo.set(chave, valor);
         else novo.delete(chave);
         if (chave !== "pagina") novo.delete("pagina");
+        if (chave === "uf") { novo.delete("ano"); novo.delete("busca"); novo.delete("ordem"); }
         return novo;
       },
       // Os filtros ficam na URL (o link pode ser compartilhado), mas mudar
@@ -53,9 +57,9 @@ export default function Transparency() {
 
   return (
     <>
-      <title>Destinações por município | IR Social</title>
+      <title>Destinações no Sul | IR Social</title>
 
-      <PageHeader eyebrow="Transparência" titulo="Destinações do IR por município do Paraná">
+      <PageHeader eyebrow="Transparência" titulo="Destinações do IR na Região Sul">
         Valores destinados aos fundos da criança e do idoso na declaração do
         Imposto de Renda. Destinação declarada não é comprovante de aplicação
         do recurso em projetos.
@@ -67,39 +71,66 @@ export default function Transparency() {
       </PageHeader>
 
       <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
-        <FonteReceita ano={ano || 2025} />
+        <FonteReceita ano={ano || 2026} uf={uf} />
+
+        {uf === "RS" && !anos.loading && anos.data && (listaAnos[0] ?? 0) < 2026 && (
+          <p role="status" className="rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
+            O relatório oficial do Rio Grande do Sul de 2026 já existe, mas ainda não
+            consta entre os anos importados no IRSocial. Os anos disponíveis abaixo
+            são apenas os que estão registrados no banco. Verifique os logs de importação.
+          </p>
+        )}
 
         {anos.error && !anos.data ? (
           <ErrorMessage erro={anos.error} onRetry={anos.retry} />
-        ) : !anos.data ? (
+        ) : anos.loading || !anos.data ? (
           <Loading linhas={4} />
         ) : !ano ? (
-          <p className="rounded-md border border-line p-6 text-ink-soft">
-            Nenhum ano com dados oficiais importados ainda. Execute a importação
-            da Receita Federal conforme o guia do projeto.
-          </p>
+          <div className="space-y-4 rounded-md border border-line p-6 text-ink-soft">
+            <label htmlFor="uf" className="block font-semibold">Estado / Região</label>
+            <select id="uf" className="field max-w-xs" value={uf}
+              onChange={(e) => alterarFiltro("uf", e.target.value)}>
+              <option value="SUL">Região Sul (3 estados)</option>
+              <option value="PR">Paraná</option>
+              <option value="SC">Santa Catarina</option>
+              <option value="RS">Rio Grande do Sul</option>
+            </select>
+            <p>Nenhum ano com dados oficiais importados nesta seleção. Consulte os logs de importação da Receita.</p>
+          </div>
         ) : (
           <>
-            <div className="no-print flex items-center gap-3">
-              <label htmlFor="ano" className="font-semibold">Ano dos dados</label>
+            <div className="no-print flex flex-wrap items-end gap-4">
+              <div>
+                <label htmlFor="uf" className="mb-1 block font-semibold">Estado / Região</label>
+                <select id="uf" className="field" value={uf}
+                  onChange={(e) => alterarFiltro("uf", e.target.value)}>
+                  <option value="SUL">Região Sul (3 estados)</option>
+                  <option value="PR">Paraná</option>
+                  <option value="SC">Santa Catarina</option>
+                  <option value="RS">Rio Grande do Sul</option>
+                </select>
+              </div>
+              <div>
+              <label htmlFor="ano" className="mb-1 block font-semibold">Ano dos dados</label>
               <select
                 id="ano"
                 className="field w-32"
                 value={ano}
                 onChange={(e) => alterarFiltro("ano", e.target.value)}
               >
-                {(anos.data?.anos ?? []).map((a) => (
+                {listaAnos.map((a) => (
                   <option key={a} value={a}>{a}</option>
                 ))}
               </select>
+              </div>
             </div>
 
-            <ResumoAno ano={ano} />
-
-            <MapaRepasses ano={ano} />
-
-            <section aria-labelledby="titulo-lista">
-              <h2 id="titulo-lista" className="mb-4 scroll-mt-24 text-2xl font-bold">Todos os municípios em {ano}</h2>
+            {uf === "SUL" ? <MapaEstadosSul ano={ano} /> : (
+              <>
+              <ResumoAno ano={ano} uf={uf} />
+              <MapaRepasses key={uf} ano={ano} uf={uf} />
+              <section aria-labelledby="titulo-lista">
+              <h2 id="titulo-lista" className="mb-4 scroll-mt-24 text-2xl font-bold">Municípios de {({ PR: "Paraná", SC: "Santa Catarina", RS: "Rio Grande do Sul" })[uf]} em {ano}</h2>
 
               <Filtros
                 busca={busca}
@@ -109,12 +140,15 @@ export default function Transparency() {
 
               <ListaRepasses
                 ano={ano}
+                uf={uf}
                 busca={busca}
                 ordem={ordem}
                 pagina={pagina}
                 onPagina={irParaPagina}
               />
-            </section>
+              </section>
+              </>
+            )}
           </>
         )}
       </div>
@@ -122,11 +156,11 @@ export default function Transparency() {
   );
 }
 
-function ResumoAno({ ano }) {
-  const { data, error, loading, retry } = useRequest(() => obterResumo(ano), `resumo-${ano}`);
+function ResumoAno({ ano, uf }) {
+  const { data, error, loading, retry } = useRequest(() => obterResumo(ano, uf), `resumo-${uf}-${ano}`);
 
   if (error) return <ErrorMessage erro={error} onRetry={retry} />;
-  if (!data || (loading && data.ano !== Number(ano))) {
+  if (!data || loading) {
     return (
       <div className="h-[9.5rem]">
         <Loading linhas={3} />
@@ -173,10 +207,15 @@ function ResumoAno({ ano }) {
           <span className="text-ink-muted"> (percentuais divulgados pela Receita)</span>
         </p>}
       </div>
+      {data.conciliacao?.divergente && <p className="mt-3 text-sm text-ink-soft" role="note">
+        O TOTAL acima foi confirmado no consolidado oficial da Receita por UF.
+        A soma das linhas municipais e estadual divulgadas apresenta uma divergência,
+        registrada na auditoria da importação; os valores oficiais não foram alterados.
+      </p>}
       <p className="mt-2 text-sm text-ink-muted">
         {formatarInteiro(data.municipios)} municípios com dados publicados no ano.
         {oficiais && data.estadualValor > 0 && (
-          <span className="block mt-1">O total do Paraná inclui também {formatarMoeda(data.estadualValor)}{" "}
+          <span className="block mt-1">O total de {({ PR: "Paraná", SC: "Santa Catarina", RS: "Rio Grande do Sul" })[uf]} inclui também {formatarMoeda(data.estadualValor)}{" "}
             em destinações à linha ESTADUAL ({formatarInteiro(data.estadualDoacoes)} doações),
             apresentada separadamente dos municípios na fonte.</span>
         )}
@@ -248,16 +287,16 @@ function Filtros({ busca, ordem, onChange }) {
   );
 }
 
-function ListaRepasses({ ano, busca, ordem, pagina, onPagina }) {
+function ListaRepasses({ ano, uf, busca, ordem, pagina, onPagina }) {
   const location = useLocation();
-  const chave = JSON.stringify({ ano, busca, ordem, pagina });
+  const chave = JSON.stringify({ ano, uf, busca, ordem, pagina });
   const { data, error, loading, retry } = useRequest(
-    () => listarRepasses({ ano, busca, ordem: ordem === "municipio" ? "municipio" : "valor_total", pagina, limite: POR_PAGINA }),
+    () => listarRepasses({ ano, uf, busca, ordem: ordem === "municipio" ? "municipio" : "valor_total", pagina, limite: POR_PAGINA }),
     chave
   );
 
   if (error) return <div className="mt-6"><ErrorMessage erro={error} onRetry={retry} /></div>;
-  if (!data) return <div className="mt-6"><Loading linhas={8} /></div>;
+  if (!data || (loading && (data.uf !== uf || data.ano !== Number(ano)))) return <div className="mt-6"><Loading linhas={8} /></div>;
 
   const { itens, total } = data;
   const paginaAtual = data.pagina;
@@ -313,7 +352,7 @@ function ListaRepasses({ ano, busca, ordem, pagina, onPagina }) {
                 <tr key={item.municipioId} className="border-b border-line hover:bg-surface">
                   <th scope="row" className="py-3 pr-4 font-medium">
                     <Link to={`/transparencia/${item.municipioId}`} state={voltar}>
-                      {formatarNomeMunicipio(item.municipio)}
+                      {formatarNomeMunicipio(item.municipio, item.uf)}
                     </Link>
                   </th>
                   <td className="py-3 pr-4">
@@ -335,7 +374,7 @@ function ListaRepasses({ ano, busca, ordem, pagina, onPagina }) {
               <li key={item.municipioId} className="py-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <Link to={`/transparencia/${item.municipioId}`} state={voltar} className="font-semibold">
-                    {formatarNomeMunicipio(item.municipio)}
+                    {formatarNomeMunicipio(item.municipio, item.uf)}
                   </Link>
                   <span className="font-semibold tabular-nums">{formatarMoeda(item.valorTotal)}</span>
                 </div>

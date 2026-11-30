@@ -55,7 +55,7 @@ function Hero() {
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <Link to="/entenda" className="btn btn-secondary">
-              Entenda como funciona
+              Entender como funciona
             </Link>
           </div>
         </div>
@@ -171,11 +171,11 @@ function ResumoTransparencia() {
         <div>
           <h2 className="text-3xl font-bold">Acompanhe as destinações na Região Sul</h2>
           <p className="mt-3 text-ink-soft">
-            Reunimos os dados da Receita Federal sobre quanto os contribuintes
-            de cada município destinaram aos fundos, ano a ano.
+            Consulte os totais de Paraná, Santa Catarina e Rio Grande do Sul
+            ou explore o mapa municipal de cada estado, ano a ano.
           </p>
           <Link to="/transparencia" className="btn btn-secondary mt-6">
-            Consultar meu município
+            Explorar a Região Sul
           </Link>
         </div>
 
@@ -190,7 +190,7 @@ function ResumoTransparencia() {
           ) : (
             <>
               <p className="text-ink-soft">
-                Destinado aos fundos dos estados da Região Sul na declaração de {data.ano}
+                Destaque: destinado aos fundos do Paraná na declaração de {data.ano}
               </p>
               <p
                 className="mt-1 font-serif text-4xl font-bold tabular-nums sm:text-5xl"

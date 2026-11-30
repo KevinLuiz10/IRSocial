@@ -24,7 +24,7 @@ test('GET /repasses/resumo envia o ano ao banco apenas como parametro numerico',
     criarRotasRepasses(pool);
     const { resposta } = await requisitar(handlers, '/repasses/resumo', { query: { ano: '2025' } });
     assert.equal(resposta.statusCode, 200);
-    assert.deepEqual(pool.chamadas[0].valores, [2025]);
+    assert.deepEqual(pool.chamadas[0].valores, [2025, 'PR']);
     assert.ok(pool.chamadas[0].sql.includes('e.ano = $1'));
     assert.ok(!pool.chamadas[0].sql.includes('2025'));
 });

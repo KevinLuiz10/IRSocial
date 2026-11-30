@@ -31,10 +31,10 @@ async function requisitar(caminho, query = {}, params = {}) {
     return resposta;
 }
 
-test('registra as cinco rotas da API sem alterar o roteamento do React', () => {
+test('registra as sete rotas da API sem alterar o roteamento do React', () => {
     criarRotasRepasses({ query: async () => ({ rowCount: 0, rows: [] }) });
     assert.deepEqual([...handlers.keys()].sort(), [
-        '/municipios', '/municipios/:id/repasses', '/repasses', '/repasses/anos', '/repasses/resumo',
+        '/municipios', '/municipios/:id/repasses', '/repasses', '/repasses/anos', '/repasses/resumo', '/repasses/estados', '/repasses/mapa',
     ].sort());
 });
 
@@ -59,6 +59,6 @@ test('listagem limita pagina fora do intervalo e normaliza acento', async () => 
     assert.equal(r.dados.pagina, 2);
     assert.equal(r.dados.total, 3);
     assert.equal(chamadas[0].valores[1], 'ASSAI');
-    assert.deepEqual(chamadas[1].valores, [2025, 'ASSAI', 2, 2]);
+    assert.deepEqual(chamadas[1].valores, [2025, 'ASSAI', 'PR', 2, 2]);
     assert.ok(!chamadas[1].sql.includes('DROP TABLE'));
 });

@@ -17,6 +17,7 @@ function normalizarRepasse(linha) {
   return {
     municipioId: linha.municipioId ?? linha.municipio_id,
     municipio: linha.municipio ?? linha.nome,
+    uf: linha.uf ?? null,
     ano: linha.ano !== undefined ? num(linha.ano) : undefined,
     valorFdca: opcional(linha.valorFdca ?? linha.valor_fdca),
     valorFdi: opcional(linha.valorFdi ?? linha.valor_fdi),
@@ -31,6 +32,7 @@ function normalizarRepasse(linha) {
     destinacaoPf: opcional(linha.destinacaoPf ?? linha.destinacao_pf),
     estadualValor: opcional(linha.estadualValor ?? linha.estadual_valor),
     estadualDoacoes: opcional(linha.estadualDoacoes ?? linha.estadual_doacoes),
+    conciliacao: linha.conciliacao ?? null,
   };
 }
 
@@ -38,16 +40,16 @@ function ultimaAtualizacao(resposta) {
   return resposta.ultimaAtualizacao ?? resposta.ultima_atualizacao ?? null;
 }
 
-export async function listarAnos() {
-  const r = await apiFetch("/repasses/anos");
+export async function listarAnos(uf = "PR") {
+  const r = await apiFetch("/repasses/anos", { params: { uf } });
   return {
     anos: r.anos.map(Number).sort((a, b) => b - a),
     ultimaAtualizacao: ultimaAtualizacao(r),
   };
 }
 
-export async function obterResumo(ano) {
-  const r = await apiFetch("/repasses/resumo", { params: { ano } });
+export async function obterResumo(ano, uf = "PR") {
+  const r = await apiFetch("/repasses/resumo", { params: { ano, uf } });
   return {
     ...normalizarRepasse(r),
     municipios: num(r.municipios),
@@ -55,35 +57,52 @@ export async function obterResumo(ano) {
   };
 }
 
-export async function listarRepasses({ ano, busca, pagina = 1, limite = 20, ordem }) {
-  const params = { ano, busca: busca?.trim(), pagina, limite, ordem };
+export async function listarRepasses({ ano, uf = "PR", busca, pagina = 1, limite = 20, ordem }) {
+  const params = { ano, uf, busca: busca?.trim(), pagina, limite, ordem };
   const r = await apiFetch("/repasses", { params });
   return {
     itens: (r.itens ?? r.dados ?? []).map(normalizarRepasse),
     total: num(r.total),
+    uf, ano: Number(ano),
     pagina: num(r.pagina) || pagina,
     limite: num(r.limite) || limite,
     ultimaAtualizacao: ultimaAtualizacao(r),
   };
 }
 
-// Todos os municípios de um ano, usado pelo mapa. Reaproveita a listagem
-// paginada da API (máximo de 100 por página): busca a primeira página e,
-// sabendo o total, as demais em paralelo. Para os 399 municípios: 4 chamadas.
-const MAXIMO_POR_PAGINA = 100;
+// Mantém a mesma normalização financeira. O mapa estadual recebe os municípios
+// em uma única resposta; a Região Sul NÃO usa municípios para desenhar o mapa.
+export async function listarRepassesDoAno(ano, uf = "PR") {
+  const r = await apiFetch("/repasses/mapa", { params: { ano, uf } });
+  return { itens: r.dados.map(normalizarRepasse), uf, ano: Number(ano),
+    ultimaAtualizacao: ultimaAtualizacao(r) };
+}
 
-export async function listarRepassesDoAno(ano) {
-  const primeira = await listarRepasses({ ano, pagina: 1, limite: MAXIMO_POR_PAGINA });
-  const totalPaginas = Math.ceil(primeira.total / MAXIMO_POR_PAGINA);
-  const demais = await Promise.all(
-    Array.from({ length: Math.max(0, totalPaginas - 1) }, (_, i) =>
-      listarRepasses({ ano, pagina: i + 2, limite: MAXIMO_POR_PAGINA })
-    )
-  );
-  return {
-    itens: [primeira, ...demais].flatMap((p) => p.itens),
-    ultimaAtualizacao: primeira.ultimaAtualizacao,
-  };
+export async function listarEstados(ano) {
+  const r = await apiFetch("/repasses/estados", { params: { ano } });
+  return { ano: Number(r.ano), completo: r.completo, faltando: r.faltando,
+    estados: r.estados.map((e) => e.disponivel
+      ? { ...normalizarRepasse(e), uf: e.uf, nome: e.nome, disponivel: true,
+          municipios: num(e.municipios), ultimaAtualizacao: ultimaAtualizacao(e), fonteUrl: e.fonte_url }
+      : { uf: e.uf, nome: e.nome, disponivel: false }) };
+}
+
+// Paraná mantém o JSON original (sem dependência externa). Para SC, RS e SUL,
+// primeiro usa o mapa pré-gerado no build e recorre ao servidor se necessário.
+export async function carregarMalha(uf) {
+  if (uf === "PR") {
+    const r = await import("../data/mapaParana.json");
+    return { ...r.default, uf: "PR", tipo: "municipal" };
+  }
+  try {
+    const r = await fetch(`/mapas/${uf}.json`, { headers: { Accept: "application/json" } });
+    if (r.ok && (r.headers.get("content-type") || "").includes("json")) {
+      const dados = await r.json();
+      if (dados.uf === uf && (uf === "SUL" ? dados.estados?.length === 3 : dados.municipios?.length > 0))
+        return dados;
+    }
+  } catch { /* API alternativa abaixo */ }
+  return apiFetch(`/mapas/${uf}`);
 }
 
 export async function obterHistoricoMunicipio(municipioId) {
@@ -95,7 +114,7 @@ export async function obterHistoricoMunicipio(municipioId) {
   };
 }
 
-export async function listarMunicipios() {
-  const r = await apiFetch("/municipios");
-  return r.map((m) => ({ id: m.id, nome: m.nome }));
+export async function listarMunicipios(uf = "PR") {
+  const r = await apiFetch("/municipios", { params: { uf } });
+  return r.map((m) => ({ id: m.id, nome: m.nome, uf: m.uf }));
 }

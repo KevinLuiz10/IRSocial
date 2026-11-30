@@ -30,7 +30,7 @@ export default function Footer() {
           </Link>
           <p className="mt-3 max-w-sm text-[0.9375rem]">
             Orientação para destinar parte do Imposto de Renda aos fundos da
-            criança e do idoso, e transparência sobre os repasses no Paraná.
+            criança e do idoso, e transparência sobre os repasses na Região Sul.
           </p>
         </div>
 

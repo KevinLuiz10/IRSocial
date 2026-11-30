@@ -38,9 +38,9 @@ export function formatarData(valor) {
 // ("São José dos Pinhais"); se não houver, só ajustamos as maiúsculas.
 const CONECTIVOS = new Set(["de", "da", "do", "das", "dos", "e", "d'"]);
 
-export function formatarNomeMunicipio(nome) {
+export function formatarNomeMunicipio(nome, uf = "PR") {
   if (!nome) return "";
-  const oficial = nomeOficial(nome);
+  const oficial = uf === "PR" ? nomeOficial(nome) : null;
   if (oficial) return oficial;
   return nome
     .toLocaleLowerCase("pt-BR")

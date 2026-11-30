@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { formatarMoeda } from "../../utils/format";
 
-// Mapa coroplético do Paraná em SVG puro.
+// Renderizador SVG original do Paraná, reutilizado para estados e municípios.
 // `municipios`: [{ codigo, nome, d, valor, faixa }] (faixa = null quando não há dados)
 // `cores`: cor de cada faixa, da mais clara à mais escura.
 export default function ParanaMap({
@@ -13,6 +13,8 @@ export default function ParanaMap({
   formatarValor = formatarMoeda,
   selecionado,
   onSelecionar,
+  nomeRegiao = "Paraná",
+  textoSemDados = "Sem destinações no ano",
 }) {
   const containerRef = useRef(null);
   const [hover, setHover] = useState(null);
@@ -22,7 +24,7 @@ export default function ParanaMap({
     [municipios]
   );
 
-  // Os 399 contornos só são recriados quando os dados ou as cores mudam,
+  // Os contornos só são recriados quando os dados ou as cores mudam,
   // não a cada movimento do mouse.
   const contornos = useMemo(
     () =>
@@ -66,7 +68,7 @@ export default function ParanaMap({
         viewBox={`0 0 ${largura} ${altura}`}
         className="block h-auto w-full touch-manipulation select-none"
         role="img"
-        aria-label={`Mapa do Paraná com os municípios coloridos por ${rotuloMetrica.toLowerCase()}. A mesma informação está na tabela abaixo.`}
+        aria-label={`Mapa de ${nomeRegiao} com áreas coloridas por ${rotuloMetrica.toLowerCase()}. Os valores também estão disponíveis na lista da página.`}
         onPointerMove={aoMover}
         onClick={(e) => {
           const codigo = codigoDoEvento(e);
@@ -99,7 +101,7 @@ export default function ParanaMap({
         >
           <p className="font-semibold text-ink">{emHover.nome}</p>
           <p className="tabular-nums text-ink-soft">
-            {emHover.faixa === null ? "Sem destinações no ano" : formatarValor(emHover.valor)}
+            {emHover.faixa === null ? textoSemDados : formatarValor(emHover.valor)}
           </p>
         </div>
       )}

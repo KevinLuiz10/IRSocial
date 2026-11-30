@@ -1,3 +1,25 @@
-node_modules/
-dist/
+# Configuracoes e credenciais locais
 .env
+.env.*
+!.env.example
+**/.env.local
+**/.env.*.local
+
+# Dependencias e artefatos
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+*.log
+*.zip
+
+# Arquivos de sistema e IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+dist-ssr/
+*.local
+*.suo
+*.sw?

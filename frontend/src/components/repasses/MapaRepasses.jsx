@@ -6,7 +6,7 @@ import FundSplitBar from "./FundSplitBar";
 import Loading from "../common/Loading";
 import ErrorMessage from "../common/ErrorMessage";
 import { useRequest } from "../../hooks/useRequest";
-import { listarRepassesDoAno } from "../../services/repasseService";
+import { listarRepassesDoAno, carregarMalha } from "../../services/repasseService";
 import { formatarMoeda, formatarInteiro, formatarPercentual } from "../../utils/format";
 import {
   calcularLimites,
@@ -17,19 +17,16 @@ import {
   rotulosDasFaixas,
 } from "../../utils/mapa";
 
-// A malha (~37 KB comprimida) só é baixada quando o mapa aparece
-const carregarMalha = () => import("../../data/mapaParana.json").then((m) => m.default);
-
-export default function MapaRepasses({ ano }) {
-  const malha = useRequest(carregarMalha, "malha-pr");
-  const dados = useRequest(() => listarRepassesDoAno(ano), `mapa-${ano}`);
+export default function MapaRepasses({ ano, uf = "PR" }) {
+  const malha = useRequest(() => carregarMalha(uf), `malha-${uf}`);
+  const dados = useRequest(() => listarRepassesDoAno(ano, uf), `mapa-${uf}-${ano}`);
   const [metrica, setMetrica] = useState("total");
   const [selecionado, setSelecionado] = useState(null);
 
   const visao = useMemo(() => {
-    if (!malha.data || !dados.data) return null;
+    if (!malha.data || !dados.data || malha.data.uf !== uf || dados.data.uf !== uf || dados.data.ano !== Number(ano)) return null;
     return montarVisao(malha.data, dados.data.itens, metrica);
-  }, [malha.data, dados.data, metrica]);
+  }, [malha.data, dados.data, metrica, uf, ano]);
 
   // Avisa no console (só em desenvolvimento) quais nomes da Receita não
   // casaram com o IBGE; nesse caso, acrescente a grafia em utils/municipios.js.
@@ -57,7 +54,7 @@ export default function MapaRepasses({ ano }) {
     <section aria-labelledby="titulo-mapa">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <h2 id="titulo-mapa" className="text-2xl font-bold">Mapa das destinações em {ano}</h2>
+          <h2 id="titulo-mapa" className="text-2xl font-bold">Mapa municipal das destinações em {ano}</h2>
           <p className="mt-1 text-ink-soft">
             {info.descricao} Quanto mais escuro, maior. Clique em um município
             para ver os detalhes.
@@ -84,6 +81,7 @@ export default function MapaRepasses({ ano }) {
                 formatarValor={info.formatar}
                 selecionado={selecionado}
                 onSelecionar={setSelecionado}
+                nomeRegiao={{ PR: "Paraná", SC: "Santa Catarina", RS: "Rio Grande do Sul" }[uf]}
               />
             </div>
             <div className="mt-4 border-t border-line pt-4">

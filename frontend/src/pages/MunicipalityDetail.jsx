@@ -32,7 +32,7 @@ export default function MunicipalityDetail() {
   // `state.voltar` traz os filtros da listagem (?ano=&busca=&pagina=) para o
   // link de volta restaurar a mesma visão de onde o usuário veio.
   const linkVoltar = `/transparencia${state?.voltar ?? ""}`;
-  const nome = data ? formatarNomeMunicipio(data.municipio.nome) : "";
+  const nome = data ? formatarNomeMunicipio(data.municipio.nome, data.municipio.uf) : "";
 
   return (
     <>
@@ -58,14 +58,14 @@ export default function MunicipalityDetail() {
             <Loading linhas={6} />
           </div>
         ) : (
-          <Conteudo nome={nome} {...data} />
+          <Conteudo nome={nome} uf={data.municipio.uf} {...data} />
         )}
       </div>
     </>
   );
 }
 
-function Conteudo({ nome, historico, ultimaAtualizacao }) {
+function Conteudo({ nome, uf, historico, ultimaAtualizacao }) {
   const soma = (campo) => historico.reduce((t, h) => t + h[campo], 0);
   // Dados oficiais da Receita trazem só percentuais por fundo; nesse caso os
   // totais por fundo em reais não são calculados (ficam null).
@@ -82,14 +82,14 @@ function Conteudo({ nome, historico, ultimaAtualizacao }) {
 
   return (
     <>
-      <p className="eyebrow mt-8">Município do Paraná</p>
+      <p className="eyebrow mt-8">Município de {({ PR: "Paraná", SC: "Santa Catarina", RS: "Rio Grande do Sul" })[uf] || uf}</p>
       <h1 className="mt-1 text-4xl font-bold sm:text-5xl">{nome}</h1>
       <p className="mt-3 text-ink-soft">
         Última atualização dos dados: {formatarData(ultimaAtualizacao)}
       </p>
 
       <div className="mt-6">
-        <FonteReceita ano={ultimo || 2025} />
+        <FonteReceita ano={ultimo || 2026} uf={uf} />
       </div>
 
       {historico.length === 0 ? (

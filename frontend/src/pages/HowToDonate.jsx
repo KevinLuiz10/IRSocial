@@ -308,7 +308,7 @@ function EtapaValores({ dados, atualizar, erros }) {
 /* ---------- Etapa 3 ---------- */
 
 function EtapaFundos({ dados, atualizar, erros }) {
-  const { data: municipiosPr } = useRequest(listarMunicipios, "municipios");
+  const { data: municipiosSul } = useRequest(() => listarMunicipios("SUL"), "municipios-sul");
   const escolhidos = fundosEscolhidos(dados);
 
   return (
@@ -319,13 +319,13 @@ function EtapaFundos({ dados, atualizar, erros }) {
         a UF e o município.
       </p>
 
-      {municipiosPr && (
-        <datalist id="municipios-pr">
-          {municipiosPr.map((m) => (
-            <option key={m.id} value={formatarNomeMunicipio(m.nome)} />
+      {municipiosSul && ["PR", "SC", "RS"].map((uf) => (
+        <datalist id={`municipios-${uf}`} key={uf}>
+          {municipiosSul.filter((m) => m.uf === uf).map((m) => (
+            <option key={m.id} value={formatarNomeMunicipio(m.nome, m.uf)} />
           ))}
         </datalist>
-      )}
+      ))}
 
       {escolhidos.map((fundo) => {
         const info = FUNDOS[fundo];
@@ -371,8 +371,8 @@ function EtapaFundos({ dados, atualizar, erros }) {
                   <TextField
                     id={`${fundo}Municipio`}
                     rotulo="Município"
-                    ajuda={uf === "PR" ? "Comece a digitar para ver sugestões." : undefined}
-                    list={uf === "PR" ? "municipios-pr" : undefined}
+                    ajuda={["PR", "SC", "RS"].includes(uf) ? "Comece a digitar para ver sugestões." : undefined}
+                    list={["PR", "SC", "RS"].includes(uf) ? `municipios-${uf}` : undefined}
                     autoComplete="off"
                     value={dados[`${fundo}Municipio`]}
                     onChange={(e) => atualizar(`${fundo}Municipio`, e.target.value)}

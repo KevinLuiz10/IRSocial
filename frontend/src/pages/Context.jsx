@@ -59,11 +59,11 @@ export default function Context() {
           </p>
           <ul>
             <li>
-              Se a sua declaração tem <strong>imposto a pagar</strong>, ele
+              se a sua declaração tem <strong>imposto a pagar</strong>, ele
               diminui no mesmo valor da doação;
             </li>
             <li>
-              Se a sua declaração tem <strong>restituição</strong>, ela
+              se a sua declaração tem <strong>restituição</strong>, ela
               aumenta no mesmo valor da doação.
             </li>
           </ul>
@@ -85,14 +85,14 @@ export default function Context() {
           <p>Para destinar pela declaração, você precisa:</p>
           <ul>
             <li>
-              Declarar pelo <strong>modelo completo</strong> (deduções
+              declarar pelo <strong>modelo completo</strong> (deduções
               legais). Quem usa o desconto simplificado não tem a opção;
             </li>
             <li>
-              Entregar a declaração <strong>dentro do prazo</strong>;
+              entregar a declaração <strong>dentro do prazo</strong>;
             </li>
             <li>
-              Ter <strong>imposto devido</strong> maior que zero.
+              ter <strong>imposto devido</strong> maior que zero.
             </li>
           </ul>
           <p>
@@ -127,8 +127,8 @@ export default function Context() {
             de entidades registradas que vão receber os recursos.
           </p>
           <p>
-            Você pode acompanhar quanto os contribuintes de cada município dos
-            estados da Região Sul destinaram na{" "}
+            Você pode acompanhar quanto os contribuintes de cada município do
+            Paraná destinaram na{" "}
             <Link to="/transparencia">página de transparência</Link>.
           </p>
 

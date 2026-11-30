@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 'use strict';
 
-// Inicializa o banco e confere a fonte oficial ANTES de iniciar o Express.
-// Nunca apaga dados existentes. Em falha na Receita, mantém os registros
-// existentes; em uma instalação vazia, indica a falha e permite nova tentativa.
+// Aplica migracoes ANTES de iniciar o Express, sem depender da rede externa.
+// A consulta a Receita pertence ao processo independente receita-sync.
+// Nao apaga o banco nem bloqueia o site por indisponibilidade da Receita.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const { ufsConfiguradas } = require('./ufs');
 
 const PASTA_MIGRACOES = path.resolve(__dirname, '../../db/migrations');
 
@@ -51,9 +52,9 @@ async function aplicarMigracoes(client, pasta = PASTA_MIGRACOES) {
     }
 }
 
-function executarImportador(ano) {
+function executarImportador(uf, ano) {
     return new Promise((resolve, reject) => {
-        const filho = spawn(process.execPath, ['scripts/importar-receita-html.js', '--ano', String(ano)],
+        const filho = spawn(process.execPath, ['scripts/importar-receita-html.js', '--uf', uf, '--ano', String(ano)],
             { cwd: path.resolve(__dirname, '..'), env: process.env, stdio: 'inherit' });
         filho.on('error', reject);
         filho.on('exit', (codigo, sinal) => {
@@ -67,8 +68,10 @@ async function prepararAmbiente({
     criarCliente = () => new (require('pg').Client)({ connectionString: process.env.DATABASE_URL }),
     importar = executarImportador,
     pastaMigracoes = PASTA_MIGRACOES,
-    ano = process.env.RECEITA_ANO || '2025',
-    importarAutomaticamente = process.env.RECEITA_AUTO_IMPORTAR !== 'false',
+    ano = process.env.RECEITA_ANO || '2026',
+    ufs = ufsConfiguradas(),
+    // Importacoes no startup sao opcionais; por padrao o receita-sync cuida delas.
+    importarAutomaticamente = process.env.RECEITA_IMPORTAR_NO_START === 'true',
 } = {}) {
     const anoValidado = validarAno(ano);
     const client = criarCliente();
@@ -77,23 +80,33 @@ async function prepararAmbiente({
         console.log('[Banco] Verificando migracoes...');
         await aplicarMigracoes(client, pastaMigracoes);
         if (!importarAutomaticamente) {
-            console.log('[Receita] Importacao automatica desativada (RECEITA_AUTO_IMPORTAR=false).');
+            console.log('[Inicializacao] Migracoes verificadas. Dados da Receita serao buscados pelo servico receita-sync.');
             return;
         }
-        console.log(`[Receita] Verificando informacoes oficiais do PR para ${anoValidado}...`);
-        try {
-            await importar(anoValidado);
-            console.log('[Receita] Verificacao concluida.');
-        } catch (erro) {
-            const disponiveis = await client.query(
-                'SELECT 1 FROM estatistica_receita_estado_ano WHERE ano = $1 LIMIT 1', [anoValidado]);
-            if (!disponiveis.rowCount) {
-                throw new Error(`Falha na primeira importacao de ${anoValidado}: ${erro.message}. ` +
-                    'O site ainda nao tem dados oficiais no banco. Verifique os logs e a conexao com a Receita.');
+        // Cada UF é uma carga independente; uma fonte indisponível não bloqueia as outras.
+        let disponiveis = 0;
+        const falhas = [];
+        for (const uf of ufs) {
+            try {
+                await importar(uf, anoValidado);
+                disponiveis++;
+                console.log(`[Receita] ${uf}/${anoValidado}: importação verificada.`);
+            } catch (erro) {
+                const existe = await client.query(
+                    'SELECT 1 FROM estatistica_receita_estado_ano WHERE ano=$1 AND uf=$2 LIMIT 1',
+                    [anoValidado, uf]);
+                if (existe.rowCount) {
+                    disponiveis++;
+                    console.warn(`[Receita] ${uf}/${anoValidado}: fonte indisponível; mantendo dados antigos. ${erro.message}`);
+                } else {
+                    falhas.push(`${uf}: ${erro.message}`);
+                    console.warn(`[Receita] ${uf}/${anoValidado}: sem dados. ${erro.message}`);
+                }
             }
-            console.warn(`[Receita] Nao foi possivel atualizar ${anoValidado}: ${erro.message}`);
-            console.warn('[Receita] Mantendo os dados oficiais importados anteriormente.');
         }
+        // Falhas externas nao sao fatais para a inicializacao do site.
+        if (!disponiveis) console.warn(`[Receita] Nenhum relatorio disponivel no momento para ${anoValidado}; o site iniciara sem estes dados.`);
+        if (falhas.length) console.warn(`[Receita] Relatórios pendentes (o sincronizador tentará novamente): ${falhas.join(' | ')}`);
     } finally {
         await client.end();
     }
