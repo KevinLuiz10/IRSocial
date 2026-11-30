@@ -1,5 +1,5 @@
 # Estágio 1: Construir o Frontend
-FROM node:20-alpine AS build-frontend
+FROM node:26-alpine AS build-frontend
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm install
@@ -10,7 +10,7 @@ RUN node /app/backend/scripts/gerar-mapas-sul.js --saida /app/frontend/public/ma
 RUN npm run build
 
 # Estágio 2: Configurar o Backend e Servir
-FROM node:20-alpine
+FROM node:26-alpine
 WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm install
